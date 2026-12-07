@@ -61,7 +61,8 @@
       "auto-disconnect-timeout": "30"
     },
     "default-settings": {
-      "verification-method": "use-both-passwords"
+      "verification-method": "use-both-passwords",
+      "view-style": "adaptive"
     }
   }
 }
