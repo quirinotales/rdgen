@@ -157,6 +157,13 @@ def gerar_topmost():
     (WF / 'sti-topmost.yml').write_text(AVISO.format(origem=origem) + t, encoding='utf-8')
 
 
+PATCH_VISUAL_WINDOWS = '''      - name: "STI: visual do cliente (botoes de atendimento)"
+        shell: pwsh
+        run: |
+          python "$env:RUNNER_TEMP\\sti\\patch_visual.py" .
+'''
+
+
 def gerar_windows():
     origem = 'generator-windows.yml'
     t = (WF / origem).read_text(encoding='utf-8')
@@ -195,6 +202,14 @@ def gerar_windows():
     if pos < 0:
         raise Erro(f'{onde}: nao achei onde ligar o emulador')
     t = t[:pos] + EMULADOR_WINDOWS + t[pos:]
+
+    # Aplica o visual da STI logo apos o checkout do codigo do RustDesk.
+    ancora_visual = '''      - name: change appname to custom
+'''
+    iv = t.find(ancora_visual, inicio_job)
+    if iv < 0:
+        raise Erro(f'{onde}: nao achei onde aplicar o visual')
+    t = t[:iv] + PATCH_VISUAL_WINDOWS + t[iv:]
 
     # Publica os instaladores no fim do job de compilacao (antes do job "cleanup").
     ancora_fim = '\n  cleanup:\n'

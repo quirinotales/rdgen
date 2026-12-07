@@ -62,7 +62,8 @@
     },
     "default-settings": {
       "verification-method": "use-both-passwords",
-      "view-style": "adaptive"
+      "view-style": "adaptive",
+      "theme": "light"
     }
   }
 }

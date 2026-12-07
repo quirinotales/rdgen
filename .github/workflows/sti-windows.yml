@@ -217,6 +217,10 @@ jobs:
           sed -i -e 's|2ded7f146437a761ffe6981e2f742038f85ca68d|08a471bb8ceccdd50483c81cdfa8b81b07b14b87|' ./flutter/pubspec.lock
           sed -i -e 's|2ded7f146437a761ffe6981e2f742038f85ca68d|08a471bb8ceccdd50483c81cdfa8b81b07b14b87|' ./flutter/pubspec.yaml
       
+      - name: "STI: visual do cliente (botoes de atendimento)"
+        shell: pwsh
+        run: |
+          python "$env:RUNNER_TEMP\sti\patch_visual.py" .
       - name: change appname to custom
         if: env.appname != 'rustdesk'
         continue-on-error: true
