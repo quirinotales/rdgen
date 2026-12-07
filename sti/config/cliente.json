@@ -16,7 +16,7 @@
     "privacylink_url": "false",
     "privacylink_uuid": "false",
     "privacylink_file": "false",
-    "appname": "SomosSTIAcessoRemoto",
+    "appname": "SomosSTI-AcessoRemoto",
     "genurl": "http://127.0.0.1:8000",
     "themeColor": "#157591",
     "themeSurfaceLight": "",
@@ -34,7 +34,7 @@
     "filename": "SomosSTI-AcessoRemoto"
   },
   "custom": {
-    "app-name": "Somos STI Acesso Remoto",
+    "app-name": "SomosSTI-AcessoRemoto",
     "override-settings": {
       "hide-powered-by-me": "Y",
       "enable-lan-discovery": "N",

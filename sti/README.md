@@ -47,3 +47,10 @@ Edite `sti/config/cliente.json` (por exemplo, uma trava em `custom.override-sett
 ## Licença
 
 O rdgen é GPL-3.0 e o RustDesk é AGPL-3.0. Este repositório precisa continuar público.
+
+## Nome do programa
+
+O nome (`appname` e `app-name` em `sti/config/cliente.json`) não pode ter espaço nem acento:
+desde o RustDesk 1.5.3 o instalador recusa nomes assim, porque o nome entra em scripts que rodam
+como administrador. Por isso o programa se chama `SomosSTI-AcessoRemoto`. O `sti/empacotar.py`
+confere isso antes de compilar.

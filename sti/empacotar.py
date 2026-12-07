@@ -17,6 +17,13 @@ import pyzipper
 def main():
     origem, saida, senha = sys.argv[1:4]
     cfg = json.load(open(origem, encoding='utf-8'))
+    # O RustDesk 1.5.3 recusa instalar quando o nome tem espaco ou acento (o nome entra em
+    # scripts executados como administrador). Barra aqui, antes de gastar 50 minutos compilando.
+    import re
+    for campo, nome in (('build.appname', cfg['build'].get('appname', '')),
+                        ('custom.app-name', cfg['custom'].get('app-name', ''))):
+        if not re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_-]*', nome):
+            sys.exit(f'{campo} = "{nome}": use apenas letras, numeros, hifen e sublinhado, sem espacos.')
     segredos = dict(cfg['build'])
     # O programa le as opcoes (nome, travas de seguranca) de um JSON em base64.
     segredos['custom'] = base64.b64encode(
