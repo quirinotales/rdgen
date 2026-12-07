@@ -91,6 +91,7 @@ EMULADOR_WINDOWS = '''      - name: "STI: liga o emulador do gerador"
           # e liga o emulador, que entrega o icone e o logo e responde aos avisos de andamento.
           $destino = Join-Path $env:RUNNER_TEMP 'sti'
           Copy-Item -Recurse -Force ./sti $destino
+          foreach ($f in 'icon.png','logo.png') { if (-not (Test-Path "$destino\\marca\\$f")) { throw "falta sti/marca/$f no repositorio" } }
           $python = (Get-Command python).Source
           Write-Host "Python: $python"
           $p = Start-Process -FilePath $python -ArgumentList '-u', "$destino\\emulador.py", "$destino\\marca" `
