@@ -112,14 +112,28 @@ jobs:
           # e liga o emulador, que entrega o icone e o logo e responde aos avisos de andamento.
           $destino = Join-Path $env:RUNNER_TEMP 'sti'
           Copy-Item -Recurse -Force ./sti $destino
-          Start-Process -FilePath python -ArgumentList "`"$destino\emulador.py`"", "`"$destino\marca`"" -WindowStyle Hidden
+          $python = (Get-Command python).Source
+          Write-Host "Python: $python"
+          $p = Start-Process -FilePath $python -ArgumentList '-u', "$destino\emulador.py", "$destino\marca" `
+                 -RedirectStandardOutput "$destino\emulador.out.log" -RedirectStandardError "$destino\emulador.err.log" `
+                 -WindowStyle Hidden -PassThru
           $ok = $false
           for ($i = 0; $i -lt 30; $i++) {
-            try { Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:8000/get_png?filename=icon.png&uuid=sti" -OutFile "$env:RUNNER_TEMP\teste-icone.png"; $ok = $true; break }
-            catch { Start-Sleep -Seconds 1 }
+            try {
+              Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:8000/get_png?filename=icon.png&uuid=sti" -OutFile "$destino\teste-icone.png" -TimeoutSec 5
+              $ok = $true; break
+            } catch {
+              Write-Host "tentativa $i : $($_.Exception.Message)"
+              if ($p.HasExited) { Write-Host "o emulador encerrou com codigo $($p.ExitCode)"; break }
+              Start-Sleep -Seconds 1
+            }
           }
-          if (-not $ok) { throw "o emulador nao respondeu" }
-          Write-Host "Emulador no ar; icone entregue ($((Get-Item "$env:RUNNER_TEMP\teste-icone.png").Length) bytes)."
+          if (-not $ok) {
+            Write-Host '--- saida do emulador ---'
+            Get-Content "$destino\emulador.out.log", "$destino\emulador.err.log" -ErrorAction SilentlyContinue
+            throw 'o emulador nao respondeu'
+          }
+          Write-Host "Emulador no ar; icone entregue ($((Get-Item "$destino\teste-icone.png").Length) bytes)."
 
       - name: Finalize and Cleanup zip/json
         if: always() # Run even if previous steps fail

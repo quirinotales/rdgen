@@ -1,0 +1,56 @@
+# ARQUIVO GERADO por sti/gerar_workflows.py. Teste rapido do emulador no Windows (cerca de 1 minuto).
+name: STI - teste do emulador
+on:
+  push:
+    branches:
+      - sti
+    paths:
+      - sti/emulador.py
+      - sti/gerar_workflows.py
+  workflow_dispatch:
+
+jobs:
+  emulador:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v7
+      - name: "STI: liga o emulador do gerador"
+        shell: pwsh
+        run: |
+          # Guarda a pasta sti/ fora da area de trabalho (o checkout do RustDesk apaga tudo depois)
+          # e liga o emulador, que entrega o icone e o logo e responde aos avisos de andamento.
+          $destino = Join-Path $env:RUNNER_TEMP 'sti'
+          Copy-Item -Recurse -Force ./sti $destino
+          $python = (Get-Command python).Source
+          Write-Host "Python: $python"
+          $p = Start-Process -FilePath $python -ArgumentList '-u', "$destino\emulador.py", "$destino\marca" `
+                 -RedirectStandardOutput "$destino\emulador.out.log" -RedirectStandardError "$destino\emulador.err.log" `
+                 -WindowStyle Hidden -PassThru
+          $ok = $false
+          for ($i = 0; $i -lt 30; $i++) {
+            try {
+              Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:8000/get_png?filename=icon.png&uuid=sti" -OutFile "$destino\teste-icone.png" -TimeoutSec 5
+              $ok = $true; break
+            } catch {
+              Write-Host "tentativa $i : $($_.Exception.Message)"
+              if ($p.HasExited) { Write-Host "o emulador encerrou com codigo $($p.ExitCode)"; break }
+              Start-Sleep -Seconds 1
+            }
+          }
+          if (-not $ok) {
+            Write-Host '--- saida do emulador ---'
+            Get-Content "$destino\emulador.out.log", "$destino\emulador.err.log" -ErrorAction SilentlyContinue
+            throw 'o emulador nao respondeu'
+          }
+          Write-Host "Emulador no ar; icone entregue ($((Get-Item "$destino\teste-icone.png").Length) bytes)."
+
+      - name: Pede o logo e envia um arquivo, como o workflow de compilacao faz
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "http://127.0.0.1:8000/get_png?filename=logo.png&uuid=sti" -OutFile ./logo-teste.png
+          Write-Host "logo: $((Get-Item ./logo-teste.png).Length) bytes"
+      - name: Envio de arquivo pelo curl do bash
+        shell: bash
+        run: |
+          head -c 2000000 /dev/urandom > grande.bin
+          curl -i -X POST -H "Content-Type: multipart/form-data" -H "Authorization: Bearer " -F "file=@./grande.bin" -F "uuid=sti" http://127.0.0.1:8000/save_custom_client | head -1

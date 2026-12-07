@@ -91,14 +91,28 @@ EMULADOR_WINDOWS = '''      - name: "STI: liga o emulador do gerador"
           # e liga o emulador, que entrega o icone e o logo e responde aos avisos de andamento.
           $destino = Join-Path $env:RUNNER_TEMP 'sti'
           Copy-Item -Recurse -Force ./sti $destino
-          Start-Process -FilePath python -ArgumentList "`"$destino\\emulador.py`"", "`"$destino\\marca`"" -WindowStyle Hidden
+          $python = (Get-Command python).Source
+          Write-Host "Python: $python"
+          $p = Start-Process -FilePath $python -ArgumentList '-u', "$destino\\emulador.py", "$destino\\marca" `
+                 -RedirectStandardOutput "$destino\\emulador.out.log" -RedirectStandardError "$destino\\emulador.err.log" `
+                 -WindowStyle Hidden -PassThru
           $ok = $false
           for ($i = 0; $i -lt 30; $i++) {
-            try { Invoke-WebRequest -UseBasicParsing "''' + EMULADOR + '''/get_png?filename=icon.png&uuid=sti" -OutFile "$env:RUNNER_TEMP\\teste-icone.png"; $ok = $true; break }
-            catch { Start-Sleep -Seconds 1 }
+            try {
+              Invoke-WebRequest -UseBasicParsing -Uri "''' + EMULADOR + '''/get_png?filename=icon.png&uuid=sti" -OutFile "$destino\\teste-icone.png" -TimeoutSec 5
+              $ok = $true; break
+            } catch {
+              Write-Host "tentativa $i : $($_.Exception.Message)"
+              if ($p.HasExited) { Write-Host "o emulador encerrou com codigo $($p.ExitCode)"; break }
+              Start-Sleep -Seconds 1
+            }
           }
-          if (-not $ok) { throw "o emulador nao respondeu" }
-          Write-Host "Emulador no ar; icone entregue ($((Get-Item "$env:RUNNER_TEMP\\teste-icone.png").Length) bytes)."
+          if (-not $ok) {
+            Write-Host '--- saida do emulador ---'
+            Get-Content "$destino\\emulador.out.log", "$destino\\emulador.err.log" -ErrorAction SilentlyContinue
+            throw 'o emulador nao respondeu'
+          }
+          Write-Host "Emulador no ar; icone entregue ($((Get-Item "$destino\\teste-icone.png").Length) bytes)."
 
 '''
 
@@ -191,8 +205,38 @@ def gerar_windows():
     (WF / 'sti-windows.yml').write_text(AVISO.format(origem=origem) + t, encoding='utf-8')
 
 
+TESTE_EMULADOR = '''# ARQUIVO GERADO por sti/gerar_workflows.py. Teste rapido do emulador no Windows (cerca de 1 minuto).
+name: STI - teste do emulador
+on:
+  push:
+    branches:
+      - sti
+    paths:
+      - sti/emulador.py
+      - sti/gerar_workflows.py
+  workflow_dispatch:
+
+jobs:
+  emulador:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v7
+''' + EMULADOR_WINDOWS + '''      - name: Pede o logo e envia um arquivo, como o workflow de compilacao faz
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "''' + EMULADOR + '''/get_png?filename=logo.png&uuid=sti" -OutFile ./logo-teste.png
+          Write-Host "logo: $((Get-Item ./logo-teste.png).Length) bytes"
+      - name: Envio de arquivo pelo curl do bash
+        shell: bash
+        run: |
+          head -c 2000000 /dev/urandom > grande.bin
+          curl -i -X POST -H "Content-Type: multipart/form-data" -H "Authorization: Bearer " -F "file=@./grande.bin" -F "uuid=sti" ''' + EMULADOR + '''/save_custom_client | head -1
+'''
+
+
 def main():
     try:
+        (WF / 'sti-teste-emulador.yml').write_text(TESTE_EMULADOR, encoding='utf-8')
         gerar_topmost()
         gerar_windows()
     except Erro as e:
