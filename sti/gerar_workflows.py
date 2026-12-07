@@ -94,9 +94,12 @@ EMULADOR_WINDOWS = '''      - name: "STI: liga o emulador do gerador"
           foreach ($f in 'icon.png','logo.png') { if (-not (Test-Path "$destino\\marca\\$f")) { throw "falta sti/marca/$f no repositorio" } }
           $python = (Get-Command python).Source
           Write-Host "Python: $python"
-          $p = Start-Process -FilePath $python -ArgumentList '-u', "$destino\\emulador.py", "$destino\\marca" `
-                 -RedirectStandardOutput "$destino\\emulador.out.log" -RedirectStandardError "$destino\\emulador.err.log" `
-                 -WindowStyle Hidden -PassThru
+          # No Windows o GitHub encerra, ao fim de cada etapa, tudo o que a etapa iniciou.
+          # Criado pelo servico WMI, o emulador fica fora disso e segue no ar ate o fim do job.
+          $linha = "cmd.exe /c `"`"$python`" -u `"$destino\\emulador.py`" `"$destino\\marca`" > `"$destino\\emulador.log`" 2>&1`""
+          $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $linha; CurrentDirectory = $destino }
+          if ($r.ReturnValue -ne 0) { throw "nao foi possivel iniciar o emulador (codigo $($r.ReturnValue))" }
+          Write-Host "Emulador iniciado (processo $($r.ProcessId))"
           $ok = $false
           for ($i = 0; $i -lt 30; $i++) {
             try {
@@ -104,13 +107,12 @@ EMULADOR_WINDOWS = '''      - name: "STI: liga o emulador do gerador"
               $ok = $true; break
             } catch {
               Write-Host "tentativa $i : $($_.Exception.Message)"
-              if ($p.HasExited) { Write-Host "o emulador encerrou com codigo $($p.ExitCode)"; break }
               Start-Sleep -Seconds 1
             }
           }
           if (-not $ok) {
             Write-Host '--- saida do emulador ---'
-            Get-Content "$destino\\emulador.out.log", "$destino\\emulador.err.log" -ErrorAction SilentlyContinue
+            Get-Content "$destino\\emulador.log" -ErrorAction SilentlyContinue
             throw 'o emulador nao respondeu'
           }
           Write-Host "Emulador no ar; icone entregue ($((Get-Item "$destino\\teste-icone.png").Length) bytes)."
