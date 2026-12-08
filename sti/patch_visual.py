@@ -62,3 +62,23 @@ txt = txt.replace(anc2, metodo + anc2)
 
 alvo.write_text(txt, encoding='utf-8')
 print('patch_visual: botoes de atendimento inseridos')
+
+# ---------------------------------------------------------------------------
+# 3) Exclusao automatica no Windows Defender durante a instalacao.
+#    A instalacao ja roda como administrador e ja libera o firewall; aqui so
+#    adicionamos a pasta do programa as excecoes do Defender, para o antivirus
+#    padrao do Windows nao mandar o programa para a quarentena no cliente.
+win = RAIZ / 'flutter/../src/platform/windows.rs'
+win = (RAIZ / 'src/platform/windows.rs')
+wtxt = win.read_text(encoding='utf-8')
+marca = 'Add-MpPreference -ExclusionPath'
+if marca not in wtxt:
+    anc = '    netsh advfirewall firewall add rule name=\\"{app_name} Service\\" dir=in action=allow program=\\"{exe}\\" enable=yes\n'
+    if wtxt.count(anc) != 1:
+        sys.exit(f'patch_visual: ancora do firewall nao encontrada de forma unica ({wtxt.count(anc)})')
+    linha = '    powershell -NonInteractive -NoProfile -Command \\"try {{ Add-MpPreference -ExclusionPath (Split-Path -Parent \'{exe}\') -ErrorAction SilentlyContinue }} catch {{}}\\"\n'
+    wtxt = wtxt.replace(anc, anc + linha)
+    win.write_text(wtxt, encoding='utf-8')
+    print('patch_visual: excecao do Defender adicionada ao instalador')
+else:
+    print('patch_visual: excecao do Defender ja presente')
